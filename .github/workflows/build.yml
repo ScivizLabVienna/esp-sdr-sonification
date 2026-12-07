@@ -1,0 +1,54 @@
+name: ESP32-S3 synthetic BLE firmware
+on:
+  push:
+  workflow_dispatch:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cc -O2 -Wall -Wextra -Werror -std=c11 -Isrc src/spectrum.c src/capture.c tests/test.c -lm -o /tmp/sdr_test
+          /tmp/sdr_test
+          node tests/protocol.test.js
+  firmware:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: app
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: zephyrproject-rtos/action-zephyr-setup@v1
+        with:
+          app-path: app
+          toolchains: xtensa-espressif_esp32s3_zephyr-elf
+      - run: west blobs fetch hal_espressif
+      - name: Build synthetic firmware
+        shell: bash
+        run: |
+          set -o pipefail
+          west build -p always -d build-sonify -b esp32s3_devkitc/esp32s3/procpu app 2>&1 | tee build.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: esp32s3-synthetic-build
+          path: |
+            build.log
+            build-sonify/zephyr/zephyr.bin
+            build-sonify/zephyr/zephyr.elf
+            build-sonify/zephyr/zephyr.map
+            build-sonify/zephyr/.config
+            build-sonify/zephyr/zephyr.dts
+            build-sonify/zephyr/runners.yaml
+            build-sonify/**/bootloader.bin
+            build-sonify/**/partition-table.bin
+            app/web/index.html
+          if-no-files-found: warn
+          include-hidden-files: true

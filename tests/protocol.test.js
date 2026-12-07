@@ -1,0 +1,6 @@
+const assert=require('node:assert/strict');const {Receiver,weights}=require('../web/protocol');const r=new Receiver();let t=0;
+function p(s,i,live=0){return new DataView(Uint8Array.from([2,s,i,live,...Array.from({length:16},(_,j)=>i*16+j)]).buffer)}
+function send(s,parts,live=0){let a;for(let i of parts)a=r.push(p(s,i,live),++t);return a}
+assert.equal(send(254,[0,1,1,2]),null);assert.equal(send(255,[0,1,2,3]).bands[63],63);assert.equal(r.missing,1);assert.equal(send(0,[3,1,0,2],1).live,true);assert.equal(r.received,2);assert.equal(send(0,[0,1,2,3]),null);assert.equal(send(255,[0]),null);assert.equal(send(3,[0,1,2,3]).bands[0],0);assert.equal(r.missing,3);assert.equal(r.push(p(4,4),++t),null);assert.equal(r.push(new DataView(new ArrayBuffer(5)),++t),null);t+=1100;assert.equal(send(0,[0,1,2,3]).live,false);
+for(let n=0;n<2000;n++){const a=Uint8Array.from({length:64},(_,j)=>(j*7+n*11)%256);for(const mode of ['linear','log','transient']){const w=weights(a,100,100,mode,Array(64).fill(.25));assert(w.gains.every(x=>Number.isFinite(x)&&x>=0));assert(w.gains.reduce((s,x)=>s+x,0)<=.80000001)}}
+assert(weights(new Uint8Array(64),140,100,'linear').gains.every(x=>x===0));console.log('PASS: packet loss, duplicate, stale sequence, wrap, invalid lengths, restart, source flag and 6000 bounded gain vectors');
